@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Deniz Sızıntısı İhbar Sistemi</title>
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f0f4f8;
+  }
+  nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #004466;
+    color: white;
+    padding: 10px 20px;
+  }
+  nav a {
+    color: white;
+    font-weight: bold;
+    text-decoration: none;
+    font-size: 1.3rem;
+  }
+  nav ul {
+    display: flex;
+    list-style: none;
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+  }
+  nav ul li a {
+    color: white;
+    text-decoration: none;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  nav ul li a.active {
+    border-bottom: 2px solid #ff4444;
+    padding-bottom: 2px;
+  }
+  /* Kahraman Bölümü */
+  #hero {
+    background: linear-gradient(135deg, #0077b6, #00b4d8);
+    color: white;
+    padding: 60px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  #hero div.text {
+    max-width: 600px;
+  }
+  #hero h1 {
+    font-size: 3rem;
+    margin: 0 0 20px;
+  }
+  #hero p {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    margin-bottom: 30px;
+  }
+  #hero button {
+    background-color: #ff6b6b;
+    border: none;
+    padding: 15px 30px;
+    font-size: 1.2rem;
+    color: white;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  #hero button:hover {
+    background-color: #ff4a4a;
+  }
+  #hero div.image img {
+    width: 400px;
+    border-radius: 15px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+  .container {
+    padding: 20px;
+  }
+  #map {
+    height: 600px;
+    border-radius: 8px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+  }
+  .info-box {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.75);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 25px;
+    font-size: 1rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    z-index: 10000;
+  }
+  .info-box.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .legend {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    background: white;
+    padding: 10px 14px;
+    border-radius: 8px;
+    box-shadow: 0 0 5px rgba(0,0,0,0.25);
+    font-size: 14px;
+    display: none;
+    user-select: none;
+    z-index: 1000;
+  }
+  .legend.visible {
+    display: block;
+  }
+  .legend span {
+    color: red;
+    font-weight: bold;
+    font-size: 18px;
+    vertical-align: middle;
+  }
+
+  /* Hakkımızda Bölümü */
+  .about-us {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    padding: 60px 20px;
+    max-width: 1000px;
+    margin: 40px auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  }
+  .about-us > div.circular-image {
+    flex-shrink: 0;
+    width: 220px;
+    height: 220px;
+    overflow: hidden;
+    border-radius: 50%;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  }
+  .about-us > div.circular-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .about-us > div.text-content {
+    max-width: 600px;
+  }
+  .about-us h2 {
+    margin-top: 0;
+    font-size: 2rem;
+    color: #004466;
+    margin-bottom: 16px;
+  }
+  .about-us p {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #333;
+  }
+
+  /* Features Bölümü */
+  .features {
+    max-width: 1000px;
+    margin: 60px auto;
+    padding: 0 20px;
+    text-align: center;
+  }
+  .features h2 {
+    font-size: 2rem;
+    color: #004466;
+    margin-bottom: 12px;
+  }
+  .features p {
+    font-size: 1.1rem;
+    color: #333;
+    margin-bottom: 30px;
+  }
+  .grid-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .grid-item img {
+    width: 100%;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    display: block;
+    height: 200px;
+    object-fit: cover;
+  }
+
+  /* İki dönüşümlü içerik blokları */
+  .toggle-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    max-width: 1000px;
+    margin: 60px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  }
+  .toggle-section.reverse {
+    flex-direction: row-reverse;
+  }
+  .toggle-section .image-container {
+    flex: 1 1 40%;
+  }
+  .toggle-section .image-container img {
+    width: 100%;
+    height: auto;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    display: block;
+  }
+  .toggle-section .text-container {
+    flex: 1 1 55%;
+  }
+  .toggle-section .text-container h2 {
+    color: #004466;
+    font-size: 2rem;
+    margin-bottom: 12px;
+  }
+  .toggle-section .text-container p {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #333;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    #hero {
+      flex-direction: column;
+      text-align: center;
+    }
+    #hero div.image img {
+      width: 90%;
+      max-width: 400px;
+      margin-top: 20px;
+    }
+    .about-us {
+      flex-direction: column;
+      text-align: center;
+      gap: 30px;
+      padding: 40px 20px;
+    }
+    .about-us > div.circular-image {
+      width: 180px;
+      height: 180px;
+      margin: 0 auto;
+    }
+    .about-us > div.text-content {
+      max-width: 100%;
+    }
+    .grid-container {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .toggle-section, .toggle-section.reverse {
+      flex-direction: column !important;
+      text-align: center;
+    }
+    .toggle-section .text-container, .toggle-section .image-container {
+      flex: 1 1 100%;
+    }
+    .toggle-section .image-container img {
+      max-width: 90%;
+      margin: 0 auto;
+    }
+  }
+  @media (max-width: 600px) {
+    .grid-container {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="#">OceanGuard AI</a>
+  <ul>
+    <li><a href="#" id="userTab" class="active">Kullanıcı Arayüzü</a></li>
+    <li><a href="#" id="aiTab">Yapay Zeka Arayüzü</a></li>
+  </ul>
+</nav>
+
+<!-- Kahraman Bölümü -->
+<section id="hero">
+  <div class="text">
+    <h1>OceanGuard AI</h1>
+    <p>
+      Gerçek zamanlı ihbar ve yapay zeka destekli doğrulama ile denizlerdeki petrol sızıntılarını tespit edin ve anında müdahale edin.
+    </p>
+    <button id="startReport">İhbar Yapmaya Başla</button>
+  </div>
+  <div class="image">
+    <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Deniz Görseli" />
+  </div>
+</section>
+
+<!-- Hakkımızda Bölümü -->
+<section class="about-us">
+  <div class="circular-image">
+    <img src="assets/OceanGuard.png" alt="Hakkımızda Görseli" />
+  </div>
+  <div class="text-content">
+    <h2>Hakkımızda</h2>
+    <p>
+      Deniz Sızıntısı İhbar Sistemi, çevre ve deniz sağlığını korumak amacıyla geliştirilmiş bir projedir. Kullanıcıların gerçek zamanlı olarak denizlerdeki petrol sızıntılarını bildirmesine olanak sağlar ve yapay zeka destekli doğrulama ile hızlı müdahale süreçlerini başlatır. Sürdürülebilir ve temiz bir dünya için teknolojiyi çevre dostu çözümlerle birleştiriyoruz.
+    </p>
+  </div>
+</section>
+
+<!-- Özellikler Bölümü -->
+<section class="features">
+  <h2>Problem</h2>
+  <p>Petrol kirliliği deniz ekosistemine zarar verir ve biyolojik çeşitliliği azaltır.<br>
+  Su canlıları petrol nedeniyle zehirlenir ve toplu ölümler yaşanır.<br>
+  Petrol, su yüzeyinde yayılır ve suyun oksijen seviyesini düşürür.<br>
+  Deniz kuşları ve diğer vahşi yaşamın doğal yaşam alanları tahrip olur.</p>
+  <div class="grid-container">
+    <div class="grid-item">
+      <img src="assets/resim.1.jpeg" alt="Özellik 1" />
+    </div>
+    <div class="grid-item">
+      <img src="assets/resim.2.jpg" alt="Özellik 2" />
+    </div>
+    <div class="grid-item">
+      <img src="assets/resim.3.jpg" alt="Özellik 3" />
+    </div>
+  </div>
+</section>
+
+<!-- İki Dönüşümlü İçerik Bölümleri (Yeni Eklendi) -->
+<section class="toggle-section">
+  <div class="image-container">
+    <img src="assets/WhatsApp Image 2025-08-12 at 15.26.50.jpeg" alt="Deniz Görseli 1" />
+  </div>
+  <div class="text-container">
+    <h2>OceanGuard Aracı Nedir?</h2>
+    <p>Projemizde geliştirilen akıllı temizlik aracı, sensörler ve yapay zekâ destekli sistemler kullanarak çevredeki kirlilik seviyesini tespit eder ve otomatik olarak temizleme işlemini gerçekleştirir. Bu sayede kirlilikle hızlı, etkili ve minimum insan gücüyle mücadele edilmektedir.</p>
+  </div>
+</section>
+
+<section class="toggle-section reverse">
+  <div class="text-container">
+    <h2>OceanGuard Sitesi Nedir?</h2>
+    <p>Projemize entegre edilen web sitesi, kullanıcıların kirlilik durumunu anlık olarak harita üzerinden görüntülemesini, temizlik araçlarının konumunu takip etmesini ve yapılan temizlik çalışmalarının raporlarına ulaşmasını sağlar. Böylece halk, çevre temizliği sürecine aktif olarak dahil olur ve bilinçlendirilir.</p>
+  </div>
+  <div class="image-container">
+    <img src="assets/çözüm1.jpg" alt="Deniz Görseli 2" />
+  </div>
+</section>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Deniz Sızıntısı İhbar Sistemi</title>
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+<style>
+  /* Previous styles remain unchanged */
+  
+  /* Team Section Styles */
+  .team-section {
+    max-width: 1000px;
+    margin: 60px auto;
+    padding: 0 20px;
+    text-align: center;
+  }
+  .team-section h2 {
+    font-size: 2rem;
+    color: #004466;
+    margin-bottom: 12px;
+  }
+  .team-section h3 {
+    font-size: 1.2rem;
+    color: #555;
+    margin-bottom: 40px;
+    font-weight: normal;
+  }
+  .profile-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 30px;
+  }
+  .profile-grid > div {
+    width: 150px;
+    text-align: center;
+  }
+  .profile-grid img {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #00b4d8;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease;
+  }
+  .profile-grid img:hover {
+    transform: scale(1.05);
+  }
+  .profile-grid h4 {
+    margin-top: 15px;
+    color: #004466;
+    font-size: 1.1rem;
+  }
+  .profile-grid p {
+    color: #666;
+    font-size: 0.9rem;
+    margin-top: 5px;
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 768px) {
+    .profile-grid {
+      gap: 20px;
+    }
+    .profile-grid > div {
+      width: 130px;
+    }
+    .profile-grid img {
+      width: 130px;
+      height: 130px;
+    }
+  }
+  @media (max-width: 480px) {
+    .profile-grid {
+      gap: 15px;
+    }
+    .profile-grid > div {
+      width: 100px;
+    }
+    .profile-grid img {
+      width: 100px;
+      height: 100px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Previous content remains unchanged until before the map container -->
+
+<!-- Team Section -->
+<section class="team-section">
+  <h2>Ekibimiz</h2>
+  <h3>Denizlerin Koruyucuları</h3>
+  <div class="profile-grid">
+    <div>
+      <img src="assets/aa.png" alt="Ekip Üyesi">
+      <h4>Gizem Aksoy</h4>
+      <p>Proje Lideri</p>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div id="map"></div>
+  <div class="legend" id="legend">
+    <span>●</span> Petrol Sızıntısı
+  </div>
+</div>
+<!-- Bilgi Kartları Bölümü -->
+<section class="pricing-section">
+  <h2>Bilgi Kartları</h2>
+  <h3>Paketlerimiz</h3>
+  <div class="card-container">
+    <div class="card">
+      <h2>Normal 20$</h2>
+      <ul>
+        <li>Gerçek zamanlı izleme</li>
+        <li>Yapay zeka destekli analiz</li>
+        <li>Anında bildirim</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Premium 40$</h2>
+      <ul>
+        <li>Temizleme araçları</li>
+        <li>Minimum enerji tüketimi</li>
+        <li>Doğa dostu yöntemler</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>VIP 60$</h2>
+      <ul>
+        <li>Kullanıcı ihbar sistemi</li>
+        <li>Harita üzerinden takip</li>
+        <li>Şeffaf raporlama</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+/* Bilgi Kartları Bölümü */
+.pricing-section {
+  max-width: 1000px;
+  margin: 60px auto;
+  padding: 0 20px;
+  text-align: center;
+}
+.pricing-section h2 {
+  font-size: 2rem;
+  color: #004466;
+  margin-bottom: 12px;
+}
+.pricing-section h3 {
+  font-size: 1.2rem;
+  color: #555;
+  margin-bottom: 40px;
+  font-weight: normal;
+}
+.card-container {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.card {
+  background-color: #ffeb3b;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  flex: 1 1 calc(33.333% - 20px);
+  max-width: 300px;
+  text-align: left;
+}
+.card h2 {
+  color: #333;
+  margin-top: 0;
+}
+.card ul {
+  padding-left: 20px;
+}
+.card li {
+  margin-bottom: 8px;
+  color: #444;
+}
+
+/* Mobil uyumluluk */
+@media (max-width: 768px) {
+  .card {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+</style>
+<!-- SSS Bölümü -->
+<section class="faq-section">
+  <h2>Sıkça Sorulan Sorular</h2>
+  <h3>En çok merak edilen konular ve yanıtları</h3>
+
+  <div class="faq-container">
+    <div class="faq-item">
+      <h3>Bu sistem nasıl çalışır?</h3>
+      <p>Sistem, sensörler ve yapay zeka ile çevredeki tehlikeleri tespit eder ve anında bildirim gönderir.</p>
+    </div>
+
+    <div class="faq-item">
+      <h3>Kurulum ne kadar sürer?</h3>
+      <p>Standart kurulum ortalama 1-2 saat sürer ve uzman ekip tarafından yapılır.</p>
+    </div>
+
+    <div class="faq-item">
+      <h3>Destek hattına nasıl ulaşabilirim?</h3>
+      <p>7/24 destek hattımıza telefon, e-posta veya canlı sohbet üzerinden ulaşabilirsiniz.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+/* SSS Bölümü Stili */
+.faq-section {
+  max-width: 900px;
+  margin: 60px auto;
+  padding: 0 20px;
+}
+
+.faq-section h2 {
+  text-align: center;
+  font-size: 2rem;
+  color: #004466;
+  margin-bottom: 10px;
+}
+
+.faq-section h3 {
+  text-align: center;
+  font-size: 1.2rem;
+  color: #666;
+  font-weight: normal;
+  margin-bottom: 30px;
+}
+
+.faq-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.faq-item {
+  background-color: #f9f9f9;
+  padding: 15px 20px;
+  border-left: 4px solid #ffb300;
+  border-radius: 8px;
+}
+
+.faq-item h3 {
+  font-size: 1.1rem;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.faq-item p {
+  font-size: 1rem;
+  color: #555;
+  margin: 0;
+}
+
+/* Mobil uyumluluk */
+@media (max-width: 600px) {
+  .faq-section h2 {
+    font-size: 1.5rem;
+  }
+  .faq-item h3 {
+    font-size: 1rem;
+  }
+}
+</style>
+
+<!-- Rest of your existing content remains unchanged -->
+
+</body>
+</html>
+<div class="container">
+  <div id="map"></div>
+  <div class="legend" id="legend">
+    <span>●</span> Petrol Sızıntısı
+  </div>
+</div>
+
+<div id="infoBox" class="info-box"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map').setView([38.5, 35.5], 3);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(map);
+
+  const userLayer = L.layerGroup().addTo(map);
+  const leakLayer = L.layerGroup();
+
+  // Noktalar karadan biraz daha uzaklaştırıldı
+  const leakPoints = [
+    [38.0, 25.5],  // Ege Denizi açıkları
+    [28.0, -17.0], // Atlas Okyanusu açıkları
+    [-18.0, 52.0], // Hint Okyanusu açıkları
+    [42.0, 37.5]   // Karadeniz açıkları
+  ];
+
+  const legend = document.getElementById('legend');
+  const infoBox = document.getElementById('infoBox');
+  const userTab = document.getElementById('userTab');
+  const aiTab = document.getElementById('aiTab');
+  const startReportBtn = document.getElementById('startReport');
+
+  function showInfo(message) {
+    infoBox.textContent = message;
+    infoBox.classList.add('show');
+    clearTimeout(infoBox.timeoutId);
+    infoBox.timeoutId = setTimeout(() => {
+      infoBox.classList.remove('show');
+    }, 3500);
+  }
+
+  function showLeaks() {
+    leakLayer.clearLayers();
+    leakPoints.forEach(coord => {
+      const marker = L.circleMarker(coord, {
+        radius: 8,
+        color: 'red',
+        fillColor: 'red',
+        fillOpacity: 0.8
+      });
+      leakLayer.addLayer(marker);
+    });
+    if (!map.hasLayer(leakLayer)) map.addLayer(leakLayer);
+    legend.classList.add('visible');
+  }
+
+  function activateUserInterface() {
+    userLayer.clearLayers();
+    leakLayer.clearLayers();
+    if (map.hasLayer(leakLayer)) map.removeLayer(leakLayer);
+    legend.classList.remove('visible');
+
+    infoBox.classList.remove('show');
+    clearTimeout(infoBox.timeoutId);
+
+    map.off('click');
+    map.on('click', onUserClick);
+  }
+
+  function onUserClick(e) {
+    userLayer.clearLayers();
+    L.marker(e.latlng).addTo(userLayer);
+
+    activateAIInterface(e.latlng);
+  }
+
+  function activateAIInterface(userLatLng) {
+    showLeaks();
+
+    let confirmed = leakPoints.some(coord => {
+      const dist = map.distance(userLatLng, L.latLng(coord[0], coord[1]));
+      return dist < 50000; // 50 km yakınlık eşiği
+    });
+
+    if (confirmed) {
+      showInfo('İhbar doğrulandı. Araç yola çıktı.');
+    } else {
+      showInfo('İhbar asılsız. Araç gönderilmedi.');
+    }
+
+    setTimeout(() => {
+      activateUserInterface();
+    }, 4000);
+  }
+
+  userTab.addEventListener('click', e => {
+    e.preventDefault();
+    if (userTab.classList.contains('active')) return;
+    userTab.classList.add('active');
+    aiTab.classList.remove('active');
+    activateUserInterface();
+  });
+
+  aiTab.addEventListener('click', e => {
+    e.preventDefault();
+    if (aiTab.classList.contains('active')) return;
+    aiTab.classList.add('active');
+    userTab.classList.remove('active');
+    showLeaks();
+    userLayer.clearLayers();
+    infoBox.classList.remove('show');
+    map.off('click');
+  });
+
+  startReportBtn.addEventListener('click', () => {
+    userTab.click();
+    showInfo('Lütfen harita üzerinde sızıntı bölgesini işaretleyin.');
+  });
+
+  activateUserInterface();
+</script>
+
+</section>
+<!-- Bizimle İletişime Geçin Bölümü -->
+<section class="contact-section" style="max-width: 1000px; margin: 60px auto; padding: 0 20px;">
+  <div style="display: flex; flex-wrap: wrap; gap: 30px; align-items: center; justify-content: space-between;">
+    <div style="flex: 1 1 400px;">
+      <h3>Bize Ulaşın</h3>
+      <p>
+        Sorularınız, önerileriniz ya da destek talepleriniz için bizimle iletişime geçebilirsiniz.<br>
+        Telefon: +90 555 555 55 55<br>
+        E-posta: destek@oceanguardai.com
+      </p>
+    </div>
+    <div style="flex: 1 1 400px; min-height: 250px;">
+      <!-- Harita için iframe veya resim -->
+      <iframe
+        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d12093.86436330244!2d35.3219281!3d38.4237331!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14d4ca2d1a20d97d%3A0xf23c620d605f342f!2sKonya%2C%20Turkey!5e0!3m2!1sen!2sus!4v1691836642952!5m2!1sen!2sus"
+        width="100%" height="250" style="border:0; border-radius: 12px;" allowfullscreen="" loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer style="background-color: #004466; color: white; text-align: center; padding: 15px 20px; margin-top: 40px;">
+  <div>
+    <a href="#" style="color: white; margin: 0 10px; text-decoration: none;">Anasayfa</a> |
+    <a href="#" style="color: white; margin: 0 10px; text-decoration: none;">Hakkımızda</a> |
+    <a href="#" style="color: white; margin: 0 10px; text-decoration: none;">İletişim</a>
+  </div>
+  <div style="margin-top: 10px; font-size: 0.9rem;">
+    &copy; 2025 OceanGuard AI. Tüm hakları saklıdır.
+  </div>
+</footer>
+
+<style>
+  /* Küçük boşluk sorunu için */
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+  }
+</style>
+
+</body>
+</html>
